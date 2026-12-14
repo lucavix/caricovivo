@@ -46,5 +46,5 @@ Prese d'aria nelle pareti (`grates` nel livello, tile `T_GRATE`): `smoke.js` con
 pavimenti, che una larva ci passi, che il giocatore no e che non ci si veda attraverso. `computeFlow(map, src, true)`
 calcola la raggiungibilità per i soli giocatori (senza prese d'aria).
 
-Pubblicazione: `.memory/publish.sh <destinazione>` prepara la copia (index.html, js, assets) con `?v=` sugli script.
+Pubblicazione: `.memory/publish.sh dist` prepara in `dist/` (non versionata) la copia (index.html, js, assets) con `?v=` sugli script.
 `gen_image.py` legge il progetto Google Cloud da `GEN_PROJECT` o da `.memory/.gen_project` (non versionato).

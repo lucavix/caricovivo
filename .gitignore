@@ -1,4 +1,4 @@
 # foto di prova e file locali
 .memory/*.png
 .memory/.gen_project
-.memory/dist/
+dist/

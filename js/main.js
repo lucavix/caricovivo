@@ -9,6 +9,7 @@
 //   ?dna=N      prova con N punti DNA senza toccare quelli salvati
 //   ?meta=1     apre la banca del DNA;  ?god=1 apre il god mode (in gioco: tasto G)
 //   ?level=proto  il vecchio livello di prova al buio
+//   ?wave=N  ondata di partenza;  ?arm=N  immortali con quattro armi di grado N (per le foto)
 //   ?intro=N&t=S  mostra la schermata N (da 1) dell'introduzione al secondo S (5 e 6 sono il finale)
 
 (function () {
@@ -114,7 +115,7 @@
     world.onSfx = playSfx;
     world.god = godOn;
     prepareLevel(world);
-    for (const r of roster) addPlayer(world, r.device, r.input, r.save);
+    for (const r of roster) { const p = addPlayer(world, r.device, r.input, r.save); if (!r.save) applyKit(p); }
     paused = false; dnaSeen = 0;
   }
 
@@ -138,6 +139,13 @@
 
   // ----- god mode (tasto G): livello, immortalità, monete, DNA, armi e attributi di tutti -----
   let godCur = 1, godLevel = 0;
+  // Quel che si sceglie nel god mode prima che qualcuno entri in partita: lo riceve chi entra.
+  const godKit = { weapons: { [CFG.startWeapon]: 1 }, wallet: 0, used: false };
+  function applyKit(p) {
+    if (!godKit.used) return;
+    p.wallet = godKit.wallet;
+    p.weapons = Object.keys(godKit.weapons).filter(id => godKit.weapons[id] > 0).map(id => ({ id, level: godKit.weapons[id], cd: 0 }));
+  }
   const allPlayers = fn => world.players.forEach(fn);
   function godRows() {
     const p0 = world.players[0];
@@ -145,23 +153,30 @@
       { head: 'PARTITA' },
       { label: 'LIVELLO', value: String(godLevel + 1), set: d => { godLevel = (godLevel + d + LEVELS.length) % LEVELS.length; } },
       { label: 'IMMORTALI', value: godOn ? 'SI' : 'NO', set: () => { godOn = !godOn; world.god = godOn; } },
-      { label: 'MONETE', value: p0 ? String(p0.wallet) : '-', set: d => allPlayers(p => { p.wallet = Math.max(0, p.wallet + d * 50); }) },
+      { label: 'MONETE', value: String(p0 ? p0.wallet : godKit.wallet), set: d => { if (!p0) { godKit.used = true; godKit.wallet = Math.max(0, godKit.wallet + d * 50); } allPlayers(p => { p.wallet = Math.max(0, p.wallet + d * 50); }); } },
       { label: 'PUNTI DNA', value: String(dnaBank), set: d => { dnaBank = Math.max(0, dnaBank + d * 10); saveDna(); } },
       { head: 'ARMI (0 = NON CE L\'HA)' },
     ];
     for (const id in WEAPONS) {
       const def = WEAPONS[id];
-      rows.push({ label: def.name.toUpperCase(), value: p0 ? String(weaponLevel(p0, id)) : '-', set: d => allPlayers(p => {
-        const lv = Math.max(0, Math.min(def.levels.length, weaponLevel(p0, id) + d));
-        p.weapons = p.weapons.filter(o => o.id !== id);
-        if (lv) p.weapons.push({ id, level: lv, cd: 0 });
-      }) });
+      const cur = p0 ? weaponLevel(p0, id) : (godKit.weapons[id] || 0);
+      rows.push({ label: def.name.toUpperCase(), value: String(cur), set: d => {
+        const lv = Math.max(0, Math.min(def.levels.length, cur + d));
+        if (!p0) { godKit.used = true; godKit.weapons[id] = lv; }
+        allPlayers(p => {
+          const wp = p.weapons.find(o => o.id === id);
+          if (!lv) p.weapons = p.weapons.filter(o => o.id !== id);
+          else if (wp) wp.level = lv;
+          else p.weapons.push({ id, level: lv, cd: 0 });
+        });
+      } });
     }
     rows.push({ head: 'ATTRIBUTI', col: true });
     for (const a of META) rows.push({ label: a.name, value: meta[a.id] + '/' + a.max, set: d => {
       meta[a.id] = Math.max(0, Math.min(a.max, meta[a.id] + d)); saveDna();
       allPlayers(p => { const mh = playerMaxHp(world); p.hp = Math.min(mh, p.hp + Math.max(0, mh - p.maxHp)); p.maxHp = mh; });
     } });
+    rows.push({ head: 'ALIENI' }, { label: 'ONDATA', value: String(world.wave), set: d => { world.wave = Math.max(0, world.wave + d); } });
     rows.push({ head: ' ' }, { label: 'CHIUDI', close: true });
     return rows;
   }
@@ -202,7 +217,7 @@
       else restart();
     } else if (world.state === 'over') restart();   // si riprova il livello com'era all'ingresso
     else if (!known) {
-      addPlayer(world, device, roster[roster.length - 1].input);
+      applyKit(addPlayer(world, device, roster[roster.length - 1].input));
       if (!introSeen && !device.startsWith('bot')) { introSeen = true; firstDna = dnaBank > 0; Intro.start(); }   // il primo che entra fa partire la storia
     }
     else {   // per chi è già in partita il tasto di ingresso è il tasto azione
@@ -229,6 +244,12 @@
 
   newGame();
   for (let i = 0; i < Math.min(+q.get('bot') || 0, MAX_PLAYERS); i++) join('bot' + i, botInput());
+  if (q.get('wave')) world.wave = +q.get('wave');          // ?wave=N  parte da quell'ondata
+  if (q.get('arm')) {                // ?arm=N  per le foto: immortali, con quattro armi di grado N
+    const lv = Math.max(1, Math.min(5, +q.get('arm')));
+    for (const p of world.players) p.weapons = ['nailgun', 'flamer', 'drones', 'grenade'].map(id => ({ id, level: lv, cd: 0 }));
+    world.god = true;
+  }
   for (let i = 0, n = (+q.get('ff') || 0) * 60; i < n; i++) { updateWorld(world, 1 / 60); flushDecals(world); }
 
   if (q.get('demo') === 'boss') {
@@ -249,7 +270,7 @@
     const [ax, ay] = q.get('at').split(',').map(Number);
     world.players.forEach((p, i) => { p.x = tileC(ax) + i * 24; p.y = tileC(ay); p.invuln = 99; });
   }
-  if ((q.get('demo') || q.get('at')) && world.players.length) {   // la telecamera parte già sui giocatori
+  if ((q.get('demo') || q.get('at') || q.get('arm')) && world.players.length) {   // la telecamera parte già sui giocatori
     R.cam.x = world.players.reduce((a, p) => a + p.x, 0) / world.players.length;
     R.cam.y = world.players.reduce((a, p) => a + p.y, 0) / world.players.length;
   }
