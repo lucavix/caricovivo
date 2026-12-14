@@ -3,6 +3,8 @@
 Sparatutto cooperativo a orde, visto dall'alto, da giocare in due (fino a quattro) sullo stesso schermo.
 La mira è automatica: voi pensate a muovervi, a non farvi circondare e a rialzare il compagno quando cade.
 
+**▶ [Gioca subito nel browser](https://aideskpro.com/carico-vivo/)**
+
 ![L'ameba madre nella capsula di salvataggio](docs/capsula.png)
 
 La **Riomare** è una nave da trasporto. Un micro asteroide colpisce lo scafo, un tecnico va a controllare
@@ -11,6 +13,8 @@ e non torna. Alla radio parla di creature. Meglio andare a vedere. Ma armati.
 ## Come si gioca
 
 Nessuna installazione e nessuna dipendenza: è HTML e JavaScript puro.
+
+La via più rapida è la [demo online](https://aideskpro.com/carico-vivo/). Per giocare in locale:
 
 1. Scarica il repository.
 2. Apri `index.html` con il browser (va bene anche il doppio clic).
